@@ -485,6 +485,10 @@ if exists jiratui; then
 	alias jira="jiratui ui"
 fi
 
+if exists lazyjira; then
+	alias lj='lazyjira'
+fi
+
 if exists lazygit; then
 	source <(lazygit completion zsh)
 	function lg() {
@@ -496,8 +500,24 @@ if exists lazygit; then
 	}
 fi
 
-if exists lazyjira; then
-	alias lj='lazyjira'
+if exists lazydocker; then
+	alias ldc='lazydocker'
+fi
+
+if exists lazykube; then
+	alias lk='lazykube'
+fi
+
+if exists docker; then
+	alias dps='docker ps'
+	alias dpsa='docker ps -a'
+	alias drrm='docker run --rm -it'
+	alias dc='docker compose'
+	alias dclf='docker compose logs --follow --tail 5'
+	alias dcls='docker compose ls'
+	alias dcup='docker compose up -d'
+	alias dcstop='docker compose stop'
+	alias dcdown='docker compose down'
 fi
 
 # playerctl daemon
@@ -521,18 +541,6 @@ if exists zellij; then
 	function zef () { zellij edit --floating "$*";}
 	# Edit file in current pane
 	function zei () { zellij edit --in-place "$*";}
-fi
-
-if exists docker; then
-	alias dps='docker ps'
-	alias dpsa='docker ps -a'
-	alias drrm='docker run --rm -it'
-	alias dc='docker compose'
-	alias dclf='docker compose logs --follow --tail 5'
-	alias dcls='docker compose ls'
-	alias dcup='docker compose up -d'
-	alias dcstop='docker compose stop'
-	alias dcdown='docker compose down'
 fi
 
 if exists difft; then
