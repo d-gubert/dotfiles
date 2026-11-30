@@ -50,7 +50,7 @@ Stow is usually used by having one directory for each software you want to manag
 
 | Package | Contents |
 | --------- | ---------- |
-| `common/` | Everything OS-agnostic — zsh, tmux, wezterm, nvim, yazi, zellij, lazygit, herdr, kanata, starship, git, `.claude/` |
+| `common/` | Everything OS-agnostic — zsh, tmux, wezterm, nvim, yazi, lazygit, herdr, herdr-app, kanata, starship, git, `.claude/`, `.pi/` |
 | `ubuntu/` | Debian/Ubuntu only — i3, i3status, rofi, clipmenu, nushell, `.Xresources`, `.xprofile`, and the [Hyprland session](docs/hyprland-ubuntu.md) (hypr, waybar, mako), plus the [kanata login service](docs/kanata.md#at-login-linux). See [docs/i3.md](docs/i3.md) |
 | `arch/` | Arch/Omarchy only — Wayland clipboard, mise toolchain wiring, the [kanata login service](docs/kanata.md#at-login-linux), and the [Omarchy desktop config](docs/omarchy.md#desktop-preferences) |
 | `mac/` | macOS only |
@@ -170,7 +170,6 @@ These have a `make install-<tool>` target but aren't pulled in by any aggregate 
 | ------ | ------------- | --------------- |
 | [alacritty](https://github.com/alacritty/alacritty) | GPU-accelerated terminal emulator | apt (Linux) / brew cask (macOS) |
 | [tmux](https://github.com/tmux/tmux) | The OG terminal multiplexer | brew |
-| [zellij](https://zellij.dev) | Terminal multiplexer | brew |
 | [rgx](https://github.com/brevity1swos/rgx) | Regex TUI | brew |
 | [sttr](https://github.com/abhimanyu003/sttr) | String conversion CLI | brew |
 | [hyprland](https://hypr.land) (Ubuntu only) | Wayland compositor, with the dependencies in [docs/hyprland-ubuntu.md](docs/hyprland-ubuntu.md) | apt |

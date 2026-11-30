@@ -236,7 +236,7 @@ DEVELOPMENT_TOOLS := ast-grep gh lazygit tealdeer
 UTILITY_TOOLS     := carapace jwt-ui lazyjira tree-sitter
 
 # No aggregate target installs these. Ask for them by name.
-STANDALONE_TOOLS  := rgx sttr zellij
+STANDALONE_TOOLS  := rgx sttr
 
 PKG_TOOLS := $(ESSENTIAL_TOOLS) $(DEVELOPMENT_TOOLS) $(UTILITY_TOOLS) \
              $(STANDALONE_TOOLS)

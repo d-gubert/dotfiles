@@ -525,24 +525,6 @@ if exists playerctld; then
 	playerctld daemon 2> /dev/null
 fi
 
-if exists zellij; then
-	local zcomp="$HOME/.config/zellij/compdef"
-	# zellij setup --generate-completion zsh > $zcomp
-	fpath=($zcomp $fpath)
-	# Run command in new pane
-	function zr () { zellij run --name "$*" -- zsh -ic "$*";}
-	# Run command in new floating pane
-	function zrf () { zellij run --name "$*" --floating -- zsh -ic "$*";}
-	# Run command in current pane
-	function zri () { zellij run --name "$*" --in-place -- zsh -ic "$*";}
-	# Edit file in new pane
-	function ze () { zellij edit "$*";}
-	# Edit file in new floating pane
-	function zef () { zellij edit --floating "$*";}
-	# Edit file in current pane
-	function zei () { zellij edit --in-place "$*";}
-fi
-
 if exists difft; then
 	alias gds='git -c diff.external=difft diff'
 fi

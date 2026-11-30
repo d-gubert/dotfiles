@@ -35,14 +35,7 @@ function ch_writeHistory() {
 }
 
 function ch_editor() {
-	local session
-	session=$(zellij list-sessions -n 2>/dev/null | grep -v "EXITED" | awk 'NR==1{print $1}')
-
-	if [[ -n "$session" ]]; then
-		zellij --session "$session" action edit -f "$histfile"
-	else
-		alacritty -e $EDITOR "$histfile"
-	fi
+	alacritty -e $EDITOR "$histfile"
 }
 
 function ch_sel() {

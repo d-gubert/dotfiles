@@ -6,8 +6,8 @@ export OPEN_CMD="open"
 export CLIP_CMD="pbcopy"
 
 # Several tools default to ~/Library/Application Support on macOS and would
-# silently ignore the configs common/ stows into ~/.config (lazygit and zellij
-# in particular). Setting this explicitly makes both platforms behave the same.
+# silently ignore the configs common/ stows into ~/.config (lazygit in
+# particular). Setting this explicitly makes both platforms behave the same.
 export XDG_CONFIG_HOME="$HOME/.config"
 
 # Homebrew. Puts brew, its binaries and its completions on the search paths.
