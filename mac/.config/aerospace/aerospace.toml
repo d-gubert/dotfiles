@@ -18,7 +18,7 @@ enable-normalization-opposite-orientation-for-nested-containers = true
 # Mouse follows focus when focused monitor changes
 on-focused-monitor-changed = ['move-mouse monitor-lazy-center']
 
-accordion-padding = 100
+accordion-padding = 50
 
 # 'main' is the monitor with the menu bar. 'secondary' is the other one.
 [workspace-to-monitor-force-assignment]
@@ -94,9 +94,7 @@ accordion-padding = 100
     # i3: bindsym $mod+Shift+h move workspace to output next
     cmd-alt-h = 'move-workspace-to-monitor --wrap-around next'
 
-    alt-shift-c = 'reload-config'
-
-    alt-r = 'mode resize'
+    cmd-alt-r = 'mode resize'
 
 [mode.resize.binding]
     j = 'resize width -50'
