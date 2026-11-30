@@ -177,7 +177,10 @@ function gwl() {
 	else
 		target=$(
 			git worktree list |
-			fzf --prompt='Worktree > ' --height=~15 --layout=reverse --border --cycle |
+			fzf --prompt='Worktree > ' --height=~15 --layout=reverse --border --cycle \
+				--header='[CTRL-D] Delete worktree | [CTRL-Y] Copy path' \
+				--bind 'ctrl-d:transform-header(git worktree remove {1} 2>&1 && echo Removed {1})+reload(git worktree list)' \
+				--bind "ctrl-y:execute-silent(printf %s {1} | $CLIP_CMD)+transform-header(echo Copied {1})" |
 			awk '{ print $1 }'
 		) || return
 	fi
