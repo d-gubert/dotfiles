@@ -10,6 +10,7 @@ name: local-mongo
 
 volumes:
   mongo-data:
+  pgvector-data:
 
 networks:
   # The project's default network, renamed so every service in here keeps
@@ -60,6 +61,20 @@ services:
             mongosh --eval "rs.initiate({_id: '$$MONGODB_REPLICA_SET_NAME', members: [{ _id: 0, host: '$$MONGODB_INITIAL_PRIMARY_HOST:$$MONGODB_PORT_NUMBER' }]})";
             echo '=====> Initiating ReplSet done...';
           wait
+
+  # Postgres with the pgvector extension. Run `CREATE EXTENSION vector;` once per database.
+  pgvector:
+    image: pgvector/pgvector:pg18
+    restart: on-failure
+    ports:
+      - 5432:5432
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_DB: ${POSTGRES_DB:-postgres}
+    volumes:
+      # Postgres 18+ images keep PGDATA under a versioned subdirectory of /var/lib/postgresql.
+      - pgvector-data:/var/lib/postgresql
 
   nats:
     image: nats:2.6-alpine
