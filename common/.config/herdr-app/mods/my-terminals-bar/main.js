@@ -2,7 +2,7 @@
 
 import { View, div, svg, image } from "gpui-kit";
 import { h_flex } from "gpui-base";
-import { spaces, panes, run, theme, home, openOverlay, window as win } from "herdr";
+import { spaces, panes, agents, run, theme, home, openOverlay, window as win } from "herdr";
 
 const C = {
   tray: "#1d1f22",
@@ -91,17 +91,46 @@ function iconButton(id, icon, onClick) {
     .child(svg(`mods/my-terminals-bar/${icon}.svg`).size(17));
 }
 
+// The agent's state, drawn on the corner of its icon: working spins, blocked asks, done dots, idle rings.
+// The same marks as spaces-bar.
+function badge(t, status) {
+  const corner = (el) => el.absolute().bottom(-3).right(-4);
+  if (status === "working") return corner(svg("mods/workspace-chrome/spinner.svg").size(10).text_color(t.working).spin(900));
+  if (status === "blocked")
+    return corner(div().size(11).rounded_full().bg(t.blocked).text_size(8.5).font_bold().text_color(C.tray).flex().items_center().justify_center().child("!"));
+  if (status === "done") return corner(div().size(8).rounded_full().border_1().border_color(C.tray).bg(t.done));
+  return corner(div().size(7).rounded_full().border(1.5).border_color(t.idle ?? t.dim).bg(C.tray));
+}
+
+function agentIcon(t, a) {
+  const g = a.program;
+  return div()
+    .relative()
+    .flex_none()
+    .size(16)
+    .flex()
+    .items_center()
+    .justify_center()
+    .when(Boolean(g?.icon), (el) => el.child(g.tint ? svg(g.icon).size(14).text_color(g.color ?? C.text) : image(g.icon).w(14).h(14)))
+    .when(!g?.icon, (el) => el.child(div().size(8).rounded_full().bg(C.dim)))
+    .child(badge(t, a.status));
+}
+
 export default class TerminalsBar extends View {
   render() {
     const t = theme();
     const space = spaces().find((p) => p.active);
     if (!space) return div();
     const all = panes();
+    const running = agents();
     const w = win() ?? {};
 
     const tab = (c) => {
       const p = lead(all, c.id);
       const where = folder(p?.cwd);
+      let mine = running.filter((a) => a.tab === c.id);
+      // A lone agent in the focused pane already shows in the tile, so the set leaves it out.
+      if (mine.length === 1 && p?.focused && mine[0].pane === p.pane) mine = [];
       return own(h_flex())
         .id(`tm-${c.id}`)
         .flex_shrink(1)
@@ -133,7 +162,9 @@ export default class TerminalsBar extends View {
             // An unnamed tab's name only repeats its index, so it shows nothing.
             .when(c.named, (el) => el.child(div().flex_none().text_color(c.active ? C.text : "#c4c6ca").child(c.name)))
             .when(Boolean(where), (el) => el.child(div().truncate().text_color(C.dim).child(where))),
-        );
+        )
+        // The agents never truncate; the path gives way first.
+        .when(mine.length > 0, (el) => el.child(h_flex().flex_none().gap(7).pl(2).children(mine.map((a) => agentIcon(t, a)))));
     };
 
     return h_flex()
