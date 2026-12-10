@@ -64,14 +64,41 @@
   @fn @f1 @f2 @f3 @f4 @f5 @f6 @f7 @f8 @f9 @f10 @f11 @f12
   @a @s @d @f @j @k @l @;
   _ _ _ _ _
-  esc lsft caps
+  @pass lsft caps
 )
 
 (deflayer rs-held
   @fn @f1 @f2 @f3 @f4 @f5 @f6 @f7 @f8 @f9 @f10 @f11 @f12
   @a @s @d @f @j @k @l @;
   _ _ _ _ _
-  esc caps rsft
+  @pass caps rsft
+)
+
+;; Shift+Caps Lock toggles the passthrough layer, which turns the remaps off
+;; without a stop of the daemon. Hold either Shift and press Caps Lock. The
+;; passthrough layer sends every key as the hardware key, so Caps Lock is
+;; Caps Lock again and the home-row mods are gone. The top row and fn keep
+;; their mods.kbd aliases, because on macOS the keyboard loses its media keys
+;; without them. The macOS Ctrl-M override stays on: an override has no layer.
+(defalias
+  pass (layer-switch passthrough)
+  base (layer-switch base)
+  pls (multi lsft (layer-while-held pass-shift))
+  prs (multi rsft (layer-while-held pass-shift))
+)
+
+(deflayer passthrough
+  @fn @f1 @f2 @f3 @f4 @f5 @f6 @f7 @f8 @f9 @f10 @f11 @f12
+  _ _ _ _ _ _ _ _
+  _ _ _ _ _
+  _ @pls @prs
+)
+
+(deflayer pass-shift
+  @fn @f1 @f2 @f3 @f4 @f5 @f6 @f7 @f8 @f9 @f10 @f11 @f12
+  _ _ _ _ _ _ _ _
+  _ _ _ _ _
+  @base _ _
 )
 
 ;; Held fn on macOS. mods.kbd explains why kanata has to handle the fn key.

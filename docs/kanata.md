@@ -99,3 +99,20 @@ leading `ESC`, and the prompt drops to NORMAL mode on every home row letter.
 So the Arch copy has no wrapper. Test a machine with
 `xkbcli compile-keymap --layout us | grep -A3 '<FK24>'` before you copy one
 variant over another.
+
+## Turn the remaps off
+
+Hold either Shift and press Caps Lock to toggle the passthrough layer. In that
+layer each key sends the hardware key: Caps Lock is Caps Lock, and the home-row
+mods are gone. The macOS top row keeps its media keys, and the Ctrl-M override
+stays on. Press the same combo to return to the base layer.
+
+To stop kanata itself, unload the service. On macOS, launchd restarts a killed
+process, so use `launchctl`:
+
+```sh
+sudo launchctl bootout system/local.dotfiles.kanata
+sudo launchctl bootstrap system /Library/LaunchDaemons/local.dotfiles.kanata.plist
+```
+
+On Linux, run `systemctl --user stop kanata` and `systemctl --user start kanata`.
