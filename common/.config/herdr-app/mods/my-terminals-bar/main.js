@@ -1,4 +1,5 @@
 // Terminals layout's draggable top bar: tabs and window controls (spaces live in spaces-bar).
+// Click a tab to switch to it. Drag a tab to reorder it.
 
 import { View, div, svg, image } from "gpui-kit";
 import { h_flex } from "gpui-base";
@@ -117,6 +118,11 @@ function agentIcon(t, a) {
 }
 
 export default class TerminalsBar extends View {
+  init() {
+    this.pressed = null;
+    this.over = null;
+  }
+
   render() {
     const t = theme();
     const space = spaces().find((p) => p.active);
@@ -125,14 +131,17 @@ export default class TerminalsBar extends View {
     const running = agents();
     const w = win() ?? {};
 
-    const tab = (c) => {
+    const fromIndex = this.pressed === null ? -1 : space.tabs.findIndex((x) => x.id === this.pressed);
+
+    const tab = (c, i) => {
       const p = lead(all, c.id);
       const where = folder(p?.cwd);
       let mine = running.filter((a) => a.tab === c.id);
       // A lone agent in the focused pane already shows in the tile, so the set leaves it out.
       if (mine.length === 1 && p?.focused && mine[0].pane === p.pane) mine = [];
-      return own(h_flex())
+      return h_flex()
         .id(`tm-${c.id}`)
+        .relative()
         .flex_shrink(1)
         .w(260)
         .min_w(0)
@@ -147,10 +156,44 @@ export default class TerminalsBar extends View {
         .text_size(13)
         .when(c.active, (el) => el.bg(C.tab).border_color(C.tabEdge))
         .when(!c.active, (el) => el.border_color("#00000000").hover((s) => s.bg(C.hover)))
-        .on_click(() => run("tab.select", { id: c.id }))
-        .on_mouse_down("right", () =>
-          openOverlay({ mod: "menu", kind: "popup", width: 200, props: { tab: "tab", target: { id: c.id, space: space.id } } }),
+        .when(this.pressed === c.id && this.over !== c.id, (el) => el.opacity(0.5))
+        .when(this.pressed !== null && this.over === c.id && this.pressed !== c.id, (el) =>
+          el.child(
+            div()
+              .absolute()
+              .top(0)
+              .bottom(0)
+              .w(2)
+              .bg(t.accent)
+              .when(fromIndex < i, (line) => line.right(0))
+              .when(fromIndex > i, (line) => line.left(0)),
+          ),
         )
+        .on_mouse_down("left", (_e, cx) => {
+          cx.stop_propagation();
+          this.pressed = c.id;
+          this.over = c.id;
+          cx.notify();
+        })
+        .on_mouse_move((_e, cx) => {
+          if (this.pressed !== null && this.over !== c.id) {
+            this.over = c.id;
+            cx.notify();
+          }
+        })
+        .on_mouse_up("left", (_e, cx) => {
+          const from = this.pressed;
+          const over = this.over;
+          this.pressed = null;
+          this.over = null;
+          if (from !== null && over === c.id && from !== c.id) run("tab.move", { id: from, index: i + 1 });
+          else if (from === c.id) run("tab.select", { id: c.id });
+          cx.notify();
+        })
+        .on_mouse_down("right", (_e, cx) => {
+          cx.stop_propagation();
+          openOverlay({ mod: "menu", kind: "popup", width: 200, props: { tab: "tab", target: { id: c.id, space: space.id } } });
+        })
         .child(tile(t, p))
         .child(
           h_flex()
@@ -171,6 +214,20 @@ export default class TerminalsBar extends View {
       .size_full()
       .gap(8)
       .items_center()
+      .on_window_mouse_move((e, cx) => {
+        if (e.pressed_button !== "left" && this.pressed !== null) {
+          this.pressed = null;
+          this.over = null;
+          cx.notify();
+        }
+      })
+      .on_mouse_up("left", (_e, cx) => {
+        if (this.pressed !== null) {
+          this.pressed = null;
+          this.over = null;
+          cx.notify();
+        }
+      })
       // macOS: the window buttons sit here (the layout's traffic_lights).
       .when(w.platform === "macos" && w.titlebar === "none" && !w.fullscreen, (el) => el.pl(72))
       .child(

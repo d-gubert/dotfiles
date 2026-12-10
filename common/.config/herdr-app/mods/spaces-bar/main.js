@@ -1,5 +1,5 @@
 // Terminals layout's bottom bar: one chip per space, its agents' icons with their state on each.
-// Click to switch, right-click for its menu.
+// Click a chip to switch to it. Drag a chip to reorder it. Right-click for its menu.
 
 import { View, div, svg, image } from "gpui-kit";
 import { h_flex } from "gpui-base";
@@ -46,17 +46,25 @@ function agentIcon(t, a) {
 }
 
 export default class SpacesBar extends View {
+  init() {
+    this.pressed = null;
+    this.over = null;
+  }
+
   render() {
     const t = theme();
     const colors = shared("space.colors") ?? {};
     const all = agents();
+    const allSpaces = spaces();
+    const fromIndex = this.pressed === null ? -1 : allSpaces.findIndex((x) => x.id === this.pressed);
 
-    const chip = (s) => {
+    const chip = (s, i) => {
       const color = colors[s.id] ?? "ansi6";
       const fill = color.startsWith("#") ? color : (MARK[color] ?? t[color]);
       const mine = all.filter((a) => a.space === s.id);
-      return own(h_flex())
+      return h_flex()
         .id(`sb-${s.id}`)
+        .relative()
         .flex_shrink(1)
         .min_w(0)
         .h_full()
@@ -69,8 +77,46 @@ export default class SpacesBar extends View {
         .text_size(12.5)
         .when(s.active, (el) => el.bg(C.chip).border_color(C.chipEdge))
         .when(!s.active, (el) => el.border_color("#00000000").hover((st) => st.bg(C.hover)))
-        .on_click(() => run("space.select", { id: s.id }))
-        .on_mouse_down("right", () => openOverlay({ mod: "menu", kind: "popup", width: 200, height: 260, props: { tab: "space", target: { id: s.id } } }))
+        .when(this.pressed === s.id && this.over !== s.id, (el) => el.opacity(0.5))
+        .when(this.pressed !== null && this.over === s.id && this.pressed !== s.id, (el) =>
+          el.child(
+            div()
+              .absolute()
+              .top(0)
+              .bottom(0)
+              .w(2)
+              .bg(t.accent)
+              .when(fromIndex < i, (line) => line.right(0))
+              .when(fromIndex > i, (line) => line.left(0)),
+          ),
+        )
+        .on_mouse_down("left", (_e, cx) => {
+          cx.stop_propagation();
+          this.pressed = s.id;
+          this.over = s.id;
+          cx.notify();
+        })
+        .on_mouse_move((_e, cx) => {
+          const source = allSpaces.find((x) => x.id === this.pressed);
+          const over = source && (source.machine ?? null) === (s.machine ?? null) ? s.id : null;
+          if (this.pressed !== null && this.over !== over) {
+            this.over = over;
+            cx.notify();
+          }
+        })
+        .on_mouse_up("left", (_e, cx) => {
+          const from = this.pressed;
+          const over = this.over;
+          this.pressed = null;
+          this.over = null;
+          if (from !== null && over === s.id && from !== s.id) run("space.move", { id: from, index: i + 1 });
+          else if (from === s.id) run("space.select", { id: s.id });
+          cx.notify();
+        })
+        .on_mouse_down("right", (_e, cx) => {
+          cx.stop_propagation();
+          openOverlay({ mod: "menu", kind: "popup", width: 200, height: 260, props: { tab: "space", target: { id: s.id } } });
+        })
         .child(div().flex_none().size(8).rounded_full().bg(fill))
         // The index never truncates; a long name gives way first.
         .child(div().flex_none().text_color(C.dim).child(`[${s.index}]`))
@@ -82,6 +128,20 @@ export default class SpacesBar extends View {
       .size_full()
       .gap(6)
       .items_center()
+      .on_window_mouse_move((e, cx) => {
+        if (e.pressed_button !== "left" && this.pressed !== null) {
+          this.pressed = null;
+          this.over = null;
+          cx.notify();
+        }
+      })
+      .on_mouse_up("left", (_e, cx) => {
+        if (this.pressed !== null) {
+          this.pressed = null;
+          this.over = null;
+          cx.notify();
+        }
+      })
       .child(
         h_flex()
           .flex_shrink(1)
@@ -91,7 +151,7 @@ export default class SpacesBar extends View {
           .gap(3)
           .rounded(13)
           .bg(C.tray)
-          .children(spaces().map(chip)),
+          .children(allSpaces.map(chip)),
       )
       .child(div().flex_1())
       .child(
@@ -103,7 +163,7 @@ export default class SpacesBar extends View {
           .text_color(C.dim)
           .cursor_pointer()
           .hover((st) => st.bg(C.tray).text_color(C.text))
-          .on_click(() => openOverlay({ mod: "picker", kind: "popup", at: "top", offset: 40, width: 640, height: 0.8 }))
+          .on_click(() => openOverlay({ mod: "my-picker", kind: "popup", at: "top", offset: 40, width: 640, height: 0.8 }))
           .child(svg("mods/spaces-bar/stack.svg").size(15)),
       );
   }
