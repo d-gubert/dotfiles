@@ -163,7 +163,7 @@ export default class SpacesBar extends View {
           .text_color(C.dim)
           .cursor_pointer()
           .hover((st) => st.bg(C.tray).text_color(C.text))
-          .on_click(() => openOverlay({ mod: "my-picker", kind: "popup", at: "top", offset: 40, width: 640, height: 0.8 }))
+          .on_click(() => openOverlay({ mod: "my-picker", kind: "dialog", width: 640 }))
           .child(svg("mods/spaces-bar/stack.svg").size(15)),
       );
   }

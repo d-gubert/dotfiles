@@ -113,6 +113,8 @@
                     "width": 1,
                     "color": "accent"
                   },
+                  "veil": 0.45,
+                  "focus_lone": true,
                   "radius": 0,
                   "gap": 0,
                   "lone": false

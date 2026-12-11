@@ -1,12 +1,12 @@
-// Go to a tab. Drops from the Terminals layout's space chip (popup, at: "top"). Spaces with
-// something that needs you come first, quiet spaces (no agent running)
-// fold into "earlier". Type to filter, ↑/↓ and Enter to go, ctrl+d to close
-// a tab, Esc to leave. Last rows: new work (a tab here, a space on this
-// computer or on each connected machine).
+// Go to a tab. Opens as a centered dialog from the Terminals layout's space
+// chip, so the window behind it dims. Spaces with something that needs you
+// come first; every space and tab renders. Type to filter, ↑/↓ (ctrl+n/ctrl+p)
+// and Enter (ctrl+m) to go, ctrl+h backspace, ctrl+w clears a word backward,
+// ctrl+d closes a tab, Esc leaves.
 
-import { View, div, svg } from "gpui-kit";
+import { View, div, svg, image } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
-import { agents, spaces, panes, terminals, home, run, hc, theme, settings, props, closeOverlay, openOverlay, shared, setShared } from "herdr";
+import { agents, spaces, panes, terminals, home, run, theme, settings, props, closeOverlay, openOverlay, shared, setShared } from "herdr";
 
 const MARK = { ansi6: "#22a99a", ansi3: "#e3814f", ansi4: "#5b8def", ansi5: "#8b7cf6", ansi2: "#3fae6a", ansi1: "#d9649a" };
 
@@ -53,30 +53,55 @@ export default class Picker extends View {
   init(_props, cx) {
     this.filter = "";
     this.input = InputState.new({ placeholder: "Go to a tab, space or agent…" });
-    this.input.on("change", (_e, cx) => {
-      this.filter = this.input.value();
-      this.at = this.filter ? Math.max(0, this.rows().filter(r => r.kind !== "head").findIndex(r => r.kind === "ctx")) : 0;
-      cx.notify();
-    });
+    this.input.on("change", (_e, cx) => this.syncFilter(cx));
     this.input.on("submit", (_e, cx) => this.go(this.rows().filter(r => r.kind !== "head")[this.at], cx));
     this.input.focus();
     cx.timer.after(600, () => this.input.focus());
     this.at = null;
     this.scroll = 0;
-    this.showEarlier = false;
-    this.machines = [];
     this.handle = cx.focus_handle();
-    cx.spawn(async (cx) => {
-      try {
-        const r = await hc(["machine", "ls", "--json"]);
-        if (r.code === 0) this.machines = (JSON.parse(r.stdout).machines ?? []).filter((m) => m.state === "connected" && !m.temporary).map((m) => m.name);
-      } catch {}
-      cx.notify();
-    });
   }
 
   close() {
     closeOverlay(props().overlay);
+  }
+
+  syncFilter(cx) {
+    this.filter = this.input.value();
+    this.at = this.filter ? Math.max(0, this.rows().filter(r => r.kind !== "head").findIndex(r => r.kind === "ctx")) : 0;
+    cx.notify();
+  }
+
+  // Delete the selection, else the char before the cursor (ctrl+h). Offsets
+  // are UTF-16, as JS string indexes are.
+  backspace() {
+    const v = this.input.value();
+    const { start, end } = this.input.selected_range();
+    if (start === end && start === 0) return;
+    let del = start;
+    if (start === end) del = start - ([...v.slice(0, start)].pop()?.length ?? 1);
+    this.input.set_value(v.slice(0, del) + v.slice(end));
+    this.input.set_selected_range({ start: del, end: del });
+  }
+
+  // Delete the selection, else back over whitespace, then one word: a run of
+  // letters, digits and underscores (ctrl+w). A punctuation run goes as one char.
+  deleteWordBackwards() {
+    const v = this.input.value();
+    const { start, end } = this.input.selected_range();
+    if (start === end && start === 0) return;
+    let del = start;
+    if (start === end) {
+      const prev = (i) => [...v.slice(0, i)].pop() ?? "";
+      let i = start;
+      while (i > 0 && /\s/.test(prev(i))) i -= prev(i).length;
+      const wordEnd = i;
+      while (i > 0 && /[\p{L}\p{N}_]/u.test(prev(i))) i -= prev(i).length;
+      if (i === wordEnd && i > 0) i -= prev(i).length;
+      del = i;
+    }
+    this.input.set_value(v.slice(0, del) + v.slice(end));
+    this.input.set_selected_range({ start: del, end: del });
   }
 
   rows() {
@@ -97,9 +122,11 @@ export default class Picker extends View {
           // The pane whose folder the top bar shows: the focused one, else its agent, else the first.
           const lead = allPanes.filter((p) => p.tab === ctx.id);
           const shown = lead.find((p) => p.focused) ?? lead.find((p) => p.program?.agent) ?? lead[0];
-          return { w, ctx, mine, team: teamOf(mine.map((a) => a.address)), where: folder(shown?.cwd) };
+          // The tab's app: an agent pane's program if the tab has one, else the shown pane's.
+          const iconPane = lead.find((p) => p.program?.agent) ?? shown;
+          return { w, ctx, mine, team: teamOf(mine.map((a) => a.address)), where: folder(shown?.cwd), program: iconPane?.program };
         })
-        .filter((c) => !f || [w.name, c.ctx.name, c.where, `[${c.ctx.index}]`, ...c.mine.map((a) => a.program?.name ?? "")].join(" ").toLowerCase().includes(f));
+        .filter((c) => !f || [w.name, c.ctx.name, c.where, `[${c.ctx.index}]`, c.program?.name ?? "", ...c.mine.map((a) => a.program?.name ?? "")].join(" ").toLowerCase().includes(f));
       return { w, ctxs };
     });
     const busy = groups.filter((p) => p.w.status && p.ctxs.length);
@@ -111,29 +138,14 @@ export default class Picker extends View {
       for (const c of p.ctxs) out.push({ kind: "ctx", ...c });
     };
     busy.forEach(add);
-    if (quiet.length) {
-      out.push({ kind: "earlier", count: quiet.length });
-      if (this.showEarlier || f) quiet.forEach(add);
-    }
-    out.push({ kind: "new" });
-    out.push({ kind: "space", machine: null });
-    for (const m of this.machines) out.push({ kind: "space", machine: m });
+    quiet.forEach(add);
     return out;
   }
 
-  go(r, cx) {
+  go(r) {
     if (!r) return;
-    if (r.kind === "earlier") {
-      this.at = this.rows().filter(r => r.kind !== "head").findIndex(r => r.kind === "earlier");
-      this.showEarlier = !this.showEarlier;
-      this.input.focus();
-      cx.notify();
-      return;
-    }
     this.close();
     if (r.kind === "ctx") run("tab.select", { id: r.ctx.id });
-    else if (r.kind === "new") run("tab.new");
-    else if (r.kind === "space") run("space.new", { machine: r.machine ?? "" });
   }
 
   glyph(t, st) {
@@ -152,12 +164,14 @@ export default class Picker extends View {
     // One continuous strip: each row (and the group title before it) at a fixed
     // y. Scrolling moves the strip only as far as it takes to keep the selected
     // row in view, so the arrows can't run the selection off the list.
-    const H = { head: 29, earlier: 35, new: 36, ctx: 32, space: 32 };
+    const H = { head: 29, ctx: 32 };
     const tops = [];
     let y = 0;
     rows.forEach((r) => { tops.push(y); y += H[r.kind] ?? 32; });
     const total = y;
-    const height = Math.min(320, this.listHeight ?? 320);
+    // The list grows to fit every row. The popup frame caps at 80% of the
+    // window; past that the measured height drives the strip scroll below.
+    const height = this.listHeight ?? total;
     const fixed = total > height;
     const maxScroll = Math.max(0, total - height);
     this.scroll = Math.max(0, Math.min(this.scroll, maxScroll));
@@ -186,42 +200,7 @@ export default class Picker extends View {
           .child(h_flex().size(18).rounded(5).bg(spaceColor(t, r.w)).items_center().justify_center().text_size(10.5).font_bold().text_color("#ffffff").child(spaceAvatar(r.w.name)))
           .child(r.w.name);
       }
-      if (r.kind === "earlier") {
-        return h_flex()
-          .id("pk-earlier")
-          .mt(6)
-          .px(10)
-          .py(6)
-          .border_t(1)
-          .border_color(t.border)
-          .text_size(12)
-          .text_color(t.dim)
-          .cursor_pointer()
-          .when(r === sel, (el) => el.bg(t.hover).text_color(t.foreground))
-          .hover((s) => s.bg(t.hover).text_color(t.foreground))
-          .on_click((_e, cx) => this.go(r, cx))
-          .child(`earlier: ${r.count} quiet space${r.count > 1 ? "s" : ""} ${this.showEarlier ? "▴" : "▾"}`);
-      }
       const on = r === sel;
-      if (r.kind === "new" || r.kind === "space") {
-        const label = r.kind === "new" ? "new tab" : r.machine ? `new space on ${r.machine}` : "new space";
-        return h_flex()
-          .id(r.kind === "new" ? "pk-new" : `pk-space-${r.machine ?? "here"}`)
-          .mx(4)
-          .when(r.kind === "new", (el) => el.mt(4))
-          .px(10)
-          .h(32)
-          .items_center()
-          .rounded(7)
-          .gap(8)
-          .text_color(t.muted)
-          .cursor_pointer()
-          .when(on, (el) => el.bg(t.hover))
-          .hover((s) => s.bg(t.hover))
-          .on_click(() => this.go(r))
-          .child(div().w(12).child("+"))
-          .child(label);
-      }
       const who = r.mine.map((a) => a.program?.name ?? "agent").join(" · ");
       const here = r.w.active && r.ctx.active;
       return h_flex()
@@ -237,6 +216,10 @@ export default class Picker extends View {
         .hover((s) => s.bg(t.hover))
         .on_click(() => this.go(r))
         .child(this.glyph(t, r.ctx.status))
+        // The tab's app icon from the program table: a one-color glyph or a picture.
+        .when(Boolean(r.program?.icon), (el) =>
+          el.child(r.program.tint ? svg(r.program.icon).size(14).flex_none().text_color(r.program.color ?? t.muted) : image(r.program.icon).w(14).h(14).flex_none()),
+        )
         // The tab label as the my-terminals top bar renders it: [index], the name when named, then the folder.
         .child(
           h_flex()
@@ -266,9 +249,23 @@ export default class Picker extends View {
       .text_size(13)
       .on_key_down((e, cx) => {
         const k = e.key;
+        const ctrl = e.modifiers?.control;
         if (k === "escape") return this.close();
-        if (k === "down") this.at = (this.at + 1) % pickable.length;
-        else if (k === "up") this.at = (this.at + pickable.length - 1) % pickable.length;
+        if (k === "down" || (k === "n" && ctrl)) this.at = pickable.length ? (this.at + 1) % pickable.length : 0;
+        else if (k === "up" || (k === "p" && ctrl)) this.at = pickable.length ? (this.at + pickable.length - 1) % pickable.length : 0;
+        else if (k === "m" && ctrl) {
+          cx.stop_propagation();
+          this.go(sel);
+          return;
+        }
+        else if ((k === "h" && ctrl) || (k === "backspace" && ctrl)) {
+          this.backspace();
+          this.syncFilter(cx);
+        }
+        else if (k === "w" && ctrl) {
+          this.deleteWordBackwards();
+          this.syncFilter(cx);
+        }
         else if (k === "d" && e.modifiers.control) {
           if (sel?.kind === "ctx") {
             this.close();
@@ -291,7 +288,7 @@ export default class Picker extends View {
             this.listHeight = size.height / settings().zoom;
             cx.notify();
           })
-          .h(Math.min(320, total))
+          .h(total)
           .min_h(0)
           .mb(6)
           .when(fixed, (el) =>
